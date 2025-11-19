@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quill HTML Editor</title>
+
+    <!-- Quill CSS -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #333;
+            color: white;
+            padding: 20px 30px;
+            border-bottom: 3px solid #0066cc;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            color: #ccc;
+        }
+
+        .editor-wrapper {
+            padding: 30px;
+        }
+
+        #editor {
+            height: 400px;
+            background: white;
+        }
+
+        .toolbar-actions {
+            padding: 20px 30px;
+            background: #f9f9f9;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary {
+            background: #0066cc;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0052a3;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .output-section {
+            padding: 20px 30px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .output-section h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        #htmlOutput {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            background: #f8f8f8;
+            resize: vertical;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .word-count {
+            padding: 10px 30px;
+            background: #f0f0f0;
+            border-top: 1px solid #e0e0e0;
+            font-size: 14px;
+            color: #666;
+        }
+
+        /* Quill 에디터 커스터마이징 */
+        .ql-container {
+            font-size: 16px;
+        }
+
+        .ql-editor {
+            min-height: 400px;
+        }
+
+        .ql-editor.ql-blank::before {
+            color: #aaa;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📝 Quill HTML Editor</h1>
+            <p>강력한 WYSIWYG 에디터로 문서를 작성하고 HTML로 내보내기</p>
+        </div>
+
+        <div class="editor-wrapper">
+            <div id="editor"></div>
+        </div>
+
+        <div class="word-count">
+            <span id="wordCountDisplay">단어 수: 0 | 문자 수: 0</span>
+        </div>
+
+        <div class="toolbar-actions">
+            <button class="btn-primary" onclick="getHTML()">HTML 코드 보기</button>
+            <button class="btn-success" onclick="downloadHTML()">HTML 파일 다운로드</button>
+            <button class="btn-secondary" onclick="copyHTML()">HTML 복사</button>
+            <button class="btn-danger" onclick="clearEditor()">내용 지우기</button>
+            <button class="btn-secondary" onclick="loadSample()">샘플 텍스트 로드</button>
+        </div>
+
+        <div id="outputSection" class="output-section hidden">
+            <h3>HTML 출력</h3>
+            <textarea id="htmlOutput" readonly></textarea>
+        </div>
+    </div>
+
+    <!-- Quill JS -->
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+
+    <script>
+        // Quill 에디터 초기화
+        var quill = new Quill('#editor', {
+            theme: 'snow',
+            placeholder: '여기에 내용을 입력하세요...',
+            modules: {
+                toolbar: [
+                    [{ 'header': [1, 2, 3, 4, 5, 6, false] }],
+                    [{ 'font': [] }],
+                    [{ 'size': ['small', false, 'large', 'huge'] }],
+                    ['bold', 'italic', 'underline', 'strike'],
+                    [{ 'color': [] }, { 'background': [] }],
+                    [{ 'script': 'sub'}, { 'script': 'super' }],
+                    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                    [{ 'indent': '-1'}, { 'indent': '+1' }],
+                    [{ 'direction': 'rtl' }],
+                    [{ 'align': [] }],
+                    ['blockquote', 'code-block'],
+                    ['link', 'image', 'video'],
+                    ['clean']
+                ]
+            }
+        });
+
+        // 단어 및 문자 수 카운팅
+        function updateWordCount() {
+            const text = quill.getText().trim();
+            const words = text.length > 0 ? text.split(/\s+/).length : 0;
+            const chars = text.length;
+            document.getElementById('wordCountDisplay').textContent =
+                `단어 수: ${words} | 문자 수: ${chars}`;
+        }
+
+        // 텍스트 변경 감지
+        quill.on('text-change', function() {
+            updateWordCount();
+        });
+
+        // HTML 코드 보기
+        function getHTML() {
+            const html = quill.root.innerHTML;
+            document.getElementById('htmlOutput').value = html;
+            document.getElementById('outputSection').classList.remove('hidden');
+        }
+
+        // HTML 파일 다운로드
+        function downloadHTML() {
+            const html = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>문서</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+${quill.root.innerHTML}
+</body>
+</html>`;
+
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'document.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            alert('HTML 파일이 다운로드되었습니다!');
+        }
+
+        // HTML 복사
+        function copyHTML() {
+            const html = quill.root.innerHTML;
+            navigator.clipboard.writeText(html).then(() => {
+                alert('HTML 코드가 클립보드에 복사되었습니다!');
+            }).catch(err => {
+                console.error('복사 실패:', err);
+                alert('복사에 실패했습니다. 다시 시도해주세요.');
+            });
+        }
+
+        // 에디터 내용 지우기
+        function clearEditor() {
+            if (confirm('정말로 모든 내용을 지우시겠습니까?')) {
+                quill.setText('');
+                document.getElementById('outputSection').classList.add('hidden');
+                updateWordCount();
+            }
+        }
+
+        // 샘플 텍스트 로드
+        function loadSample() {
+            const sampleHTML = `<h1>Quill 에디터 예제</h1>
+<p><br></p>
+<h2>주요 기능</h2>
+<p><br></p>
+<ul>
+<li><strong>리치 텍스트 편집</strong>: 다양한 텍스트 스타일 지원</li>
+<li><em>이미지 및 비디오</em>: 멀티미디어 콘텐츠 삽입</li>
+<li><u>링크 삽입</u>: 외부 링크 추가 가능</li>
+</ul>
+<p><br></p>
+<h3>코드 블록</h3>
+<pre class="ql-syntax" spellcheck="false">function hello() {
+    console.log("Hello, Quill!");
+}
+</pre>
+<p><br></p>
+<blockquote>이것은 인용구입니다. Quill은 강력하고 사용하기 쉬운 에디터입니다.</blockquote>
+<p><br></p>
+<h3>정렬된 목록</h3>
+<ol>
+<li>첫 번째 항목</li>
+<li>두 번째 항목</li>
+<li>세 번째 항목</li>
+</ol>
+<p><br></p>
+<p>다양한 <span style="color: rgb(230, 0, 0);">색상</span>과 <span style="background-color: rgb(255, 255, 0);">배경색</span>을 사용할 수 있습니다.</p>`;
+
+            quill.root.innerHTML = sampleHTML;
+            updateWordCount();
+        }
+
+        // 초기 단어 수 표시
+        updateWordCount();
+    </script>
+</body>
+</html>
